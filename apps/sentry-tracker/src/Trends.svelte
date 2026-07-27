@@ -1,8 +1,7 @@
 <script lang="ts">
   import { store } from "./state.svelte";
-  import { accountability, flow, periodOf, prevPeriod, type Preset } from "./core/trends";
+  import { flow, periodOf, prevPeriod, type Preset } from "./core/trends";
   import { OPEN } from "./core/triage";
-  import Who from "./lib/Who.svelte";
 
   const presets: { p: Preset; label: string }[] = [
     { p: "week", label: "This week" },
@@ -20,9 +19,7 @@
   const f = $derived(flow(store.issues, cur));
   const pf = $derived(flow(store.issues, prev));
   const openNow = $derived(store.issues.filter(OPEN).length);
-  const acc = $derived(accountability(store.issues, cur));
 
-  // Good direction: fewer New is good, more Resolved is good, lower Net is good.
   function tone(curV: number, prevV: number, goodUp: boolean): string {
     if (!cmp || curV === prevV) return "";
     return curV > prevV === goodUp ? "good" : "bad";
@@ -71,29 +68,9 @@
   {/each}
 </div>
 
-<div class="grouphead">Accountability · by assignee <span class="n">{cur.label}</span></div>
-<div class="acctable">
-  <div class="scroll">
-    <table>
-      <thead><tr>
-        <th>Assignee</th><th>Open</th><th>P1</th><th>No ETA</th><th>New</th><th>Resolved</th>
-      </tr></thead>
-      <tbody>
-        {#each acc as r}
-          <tr>
-            <td><Who name={r.none ? "" : r.assignee} /></td>
-            <td>{r.open || "—"}</td>
-            <td class={r.p1 ? "hot" : ""}>{r.p1 || "—"}</td>
-            <td class={r.noEta ? "hot" : ""}>{r.noEta || "—"}</td>
-            <td>{r.neu || "—"}</td>
-            <td>{r.res || "—"}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
-</div>
 <div class="trends-note">
-  Issue flow measured from <b>First seen</b> (new) and <b>Resolved date</b>. Counts of issues, not event
-  volume — the sheet holds lifetime totals only, no per-day history.
+  Issue flow from <b>First seen</b> (new) and <b>Resolved date</b> — counts, not event volume (the sheet has no
+  per-day history). <b>Who's working on which issue over the period</b> is scaffolded but held: the sheet's
+  <b>Assignee</b> column is filled on only a handful of issues today. Populate it (and it flows here automatically)
+  and the per-person breakdown lights up.
 </div>

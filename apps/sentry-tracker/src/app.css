@@ -157,6 +157,8 @@
   .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .pill.investigate { color: var(--crit); background: var(--crit-soft); }
   .pill.fix { color: var(--high); background: var(--high-soft); }
+  .pill.untriaged { color: var(--faint); background: var(--sunk); }
+  .pill.fixed { color: var(--ok); background: var(--ok-soft); }
   .pill.worked { color: var(--accent); background: var(--accent-soft); }
   .pill.resolved { color: var(--ok); background: var(--ok-soft); }
   .pill.archived { color: var(--muted); background: var(--sunk); }

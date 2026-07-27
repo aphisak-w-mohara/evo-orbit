@@ -3,12 +3,31 @@
 
 import type { Issue } from "./sheet";
 
-export const HANDLED = (i: Issue): boolean => i.status === "Resolved" || i.status === "Archived";
-export const OPEN = (i: Issue): boolean => !HANDLED(i);
+// The real, populated triage signal is the "Sentry — Action taken" column (the team's
+// disposition), NOT Status (only Ongoing/Archived) and NOT owner/ETA (both ~blank).
+export type Disposition = "To investigate" | "To fix" | "Archived" | "Fixed" | "Untriaged";
+export const DISPOSITION_ORDER = ["Untriaged", "To investigate", "To fix", "Archived", "Fixed"] as const;
+export function disposition(i: Issue): Disposition {
+  const a = i.actionTaken.trim().toLowerCase();
+  if (a.startsWith("to investigate")) return "To investigate";
+  if (a.startsWith("to fix")) return "To fix";
+  if (a.startsWith("archive")) return "Archived";
+  if (a.startsWith("fixed")) return "Fixed";
+  return "Untriaged";
+}
 
-// Urgency comes from priority (severity × environment) + accountability (owner/ETA),
-// NOT from a status sub-state — the sheet's Status is effectively Ongoing/Archived,
-// so "all open" is the norm and a status-based "needs attention" tier is meaningless.
+const handledStatus = (i: Issue): boolean => i.status === "Resolved" || i.status === "Archived";
+export const HANDLED = (i: Issue): boolean => {
+  const d = disposition(i);
+  return d === "Archived" || d === "Fixed" || handledStatus(i);
+};
+export const OPEN = (i: Issue): boolean => !HANDLED(i);
+/** Open + a "get it done" disposition — the genuine work queue. */
+export const NEEDS_WORK = (i: Issue): boolean => OPEN(i) && (disposition(i) === "To investigate" || disposition(i) === "To fix");
+/** Open but not yet dispositioned — nobody has even triaged it. */
+export const UNTRIAGED = (i: Issue): boolean => OPEN(i) && disposition(i) === "Untriaged";
+
+// Priority ranks within the work queue (severity × environment; both are populated).
 export type Priority = "P1" | "P2" | "P3";
 const isProd = (i: Issue): boolean => i.environment.includes("production");
 const highSev = (s: string): boolean => s === "Critical" || s === "High";
@@ -24,13 +43,12 @@ export const owned = (i: Issue): boolean => i.assignee.trim() !== "";
 export const planned = (i: Issue): boolean => !NO_PLAN.has(i.timeline.trim().toLowerCase());
 export const covered = (i: Issue): boolean => owned(i) && planned(i);
 
-export const STATUS_ORDER = ["To investigate", "To fix", "Ongoing", "Resolved", "Archived"] as const;
-export const STATUS_CLASS: Record<string, string> = {
+export const DISPOSITION_CLASS: Record<string, string> = {
+  Untriaged: "untriaged",
   "To investigate": "investigate",
   "To fix": "fix",
-  Ongoing: "worked",
-  Resolved: "resolved",
   Archived: "archived",
+  Fixed: "fixed",
 };
 const SEV_RANK: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 
@@ -38,14 +56,14 @@ export interface Filters {
   project: string;
   env: string;
   sev: string;
-  status: string;
+  disposition: string; // Action-taken bucket, "" = all
   assignee: string; // "" = all, "__none__" = unassigned, else exact
   from: string; // last-seen window start (YYYY-MM-DD), "" = open
   to: string; // last-seen window end
   search: string;
 }
 export const emptyFilters = (): Filters => ({
-  project: "", env: "", sev: "", status: "", assignee: "", from: "", to: "", search: "",
+  project: "", env: "", sev: "", disposition: "", assignee: "", from: "", to: "", search: "",
 });
 
 /** Parse a sheet date cell ("2026-07-20" or "2025-10-09 08:26:14") to a Date. */
@@ -65,7 +83,7 @@ export function applyFilters(issues: Issue[], f: Filters): Issue[] {
       (!f.project || i.project === f.project) &&
       (!f.env || i.environment.includes(f.env)) &&
       (!f.sev || i.severity === f.sev) &&
-      (!f.status || i.status === f.status) &&
+      (!f.disposition || disposition(i) === f.disposition) &&
       (!f.assignee || (f.assignee === "__none__" ? !i.assignee : i.assignee === f.assignee)) &&
       (!lo || (!!seen && seen >= lo)) &&
       (!hi || (!!seen && seen <= hi)) &&
@@ -89,10 +107,12 @@ export const byImpact = (a: Issue, b: Issue): number =>
 
 export interface Summary {
   open: number;
+  needsWork: number; // To investigate + To fix
+  toInvestigate: number;
+  toFix: number;
+  untriaged: number; // open, no disposition yet
   handled: number;
-  p1: number; // open, production Critical/High
-  gap: number; // open lacking an owner or a committed ETA
-  events: number;
+  p1: number; // open production Critical/High
   users: number;
   projects: number;
 }
@@ -100,21 +120,24 @@ export function summarize(issues: Issue[]): Summary {
   const open = issues.filter(OPEN);
   return {
     open: open.length,
+    needsWork: open.filter(NEEDS_WORK).length,
+    toInvestigate: open.filter((i) => disposition(i) === "To investigate").length,
+    toFix: open.filter((i) => disposition(i) === "To fix").length,
+    untriaged: open.filter(UNTRIAGED).length,
     handled: issues.filter(HANDLED).length,
     p1: open.filter((i) => priority(i) === "P1").length,
-    gap: open.filter((i) => !covered(i)).length,
-    events: open.reduce((a, i) => a + i.events, 0),
     users: open.reduce((a, i) => a + i.users, 0),
     projects: new Set(open.map((i) => i.project)).size,
   };
 }
 
 export interface PipelineSlice {
-  status: string;
+  label: Disposition;
   count: number;
 }
+/** Disposition funnel across all issues (the populated triage axis). */
 export function pipeline(issues: Issue[]): PipelineSlice[] {
-  return STATUS_ORDER.map((s) => ({ status: s, count: issues.filter((i) => i.status === s).length }));
+  return DISPOSITION_ORDER.map((d) => ({ label: d, count: issues.filter((i) => disposition(i) === d).length }));
 }
 
 export interface Bar {

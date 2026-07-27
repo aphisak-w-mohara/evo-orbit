@@ -11,18 +11,18 @@ const mk = (p: Partial<Issue>): Issue => ({
 
 const NOW = new Date(2026, 6, 27);
 
-test("verdict is OK only when every open P1 is owned and dated", () => {
-  const covered = [
-    mk({ severity: "Critical", environment: ["production"], assignee: "a", timeline: "This sprint" }),
+test("verdict is OK only when every open P1 is triaged past investigation", () => {
+  const queued = [
+    mk({ severity: "Critical", environment: ["production"], actionTaken: "To fix" }),
   ];
-  expect(brief(covered, NOW).ok).toBe(true);
+  expect(brief(queued, NOW).ok).toBe(true);
 
-  const uncovered = [
-    mk({ severity: "Critical", environment: ["production"], assignee: "", timeline: "This sprint" }), // no owner
+  const stalled = [
+    mk({ severity: "Critical", environment: ["production"], actionTaken: "To investigate" }),
   ];
-  const b = brief(uncovered, NOW);
+  const b = brief(stalled, NOW);
   expect(b.ok).toBe(false);
-  expect(b.verdict).toContain("attention");
+  expect(b.verdict).toContain("triage");
 });
 
 test("brief rolls up counts, services, trend direction and top risks", () => {

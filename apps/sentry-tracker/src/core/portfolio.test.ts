@@ -18,18 +18,20 @@ test("priority tiers by severity x environment", () => {
 });
 
 const ISSUES: Issue[] = [
-  mk({ status: "Ongoing", severity: "Critical", environment: ["production"], assignee: "a", timeline: "This sprint", users: 500 }),
-  mk({ status: "To fix", severity: "High", environment: ["production"], assignee: "", timeline: "Next release", users: 10 }), // no owner
-  mk({ status: "To investigate", severity: "Medium", environment: ["production"], assignee: "b", timeline: "Backlog", users: 5 }), // no plan
-  mk({ status: "Ongoing", severity: "Low", environment: ["qa"], assignee: "c", timeline: "This sprint" }),
-  mk({ status: "Archived", severity: "Low", environment: ["qa"] }),
-  mk({ status: "Resolved", severity: "Low", environment: ["production"] }),
+  mk({ status: "Ongoing", severity: "Critical", environment: ["production"], actionTaken: "To fix", users: 500 }),
+  mk({ status: "Ongoing", severity: "High", environment: ["production"], actionTaken: "To fix", users: 10 }),
+  mk({ status: "Ongoing", severity: "Medium", environment: ["production"], actionTaken: "To investigate", users: 5 }),
+  mk({ status: "Ongoing", severity: "Low", environment: ["qa"], actionTaken: "" }), // untriaged
+  mk({ status: "Archived", severity: "Low", environment: ["qa"], actionTaken: "Archive — with condition" }),
+  mk({ status: "Resolved", severity: "Low", environment: ["production"], actionTaken: "Fixed (any)" }),
 ];
 
-test("portfolio counts open, handled, tiers, coverage and gap", () => {
+test("portfolio counts open, needsWork, untriaged, handled and priority tiers", () => {
   const p = portfolio(ISSUES);
   expect(p.open).toBe(4);
-  expect(p.handled).toBe(2);
+  expect(p.needsWork).toBe(3); // 2× To fix + 1× To investigate
+  expect(p.untriaged).toBe(1); // the blank-disposition qa one
+  expect(p.handled).toBe(2); // Archived + Fixed
   expect(p.tiers).toEqual([
     { priority: "P1", count: 2 }, // prod Critical + prod High
     { priority: "P2", count: 1 }, // prod Medium
@@ -37,18 +39,9 @@ test("portfolio counts open, handled, tiers, coverage and gap", () => {
   ]);
 });
 
-test("coverage = owned AND committed timeline; gap surfaces unowned/backlog", () => {
-  const p = portfolio(ISSUES);
-  // covered: #1 (owned+sprint). #2 unowned. #3 backlog. #4 owned+sprint => covered.
-  expect(p.coverage).toBe(50); // 2 of 4 open
-  expect(p.noOwner).toBe(1);
-  expect(p.noPlan).toBe(1); // Backlog
-  expect(p.gap).toBe(2);
-});
-
-test("topRisks ranks P1 first, then severity, then user reach", () => {
+test("topRisks ranks P1 first, then severity, then user reach; excludes handled", () => {
   const risks = topRisks(ISSUES);
   expect(risks[0]!.priority).toBe("P1");
   expect(risks[0]!.issue.severity).toBe("Critical");
-  expect(risks.every((r) => r.issue.status !== "Archived" && r.issue.status !== "Resolved")).toBe(true);
+  expect(risks.length).toBe(4); // 2 handled excluded
 });

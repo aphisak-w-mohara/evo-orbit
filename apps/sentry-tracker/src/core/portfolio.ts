@@ -1,37 +1,30 @@
-/** Stakeholder portfolio framing: all open issues are tracked, but ranked and
- *  quantified so the set reads as managed, not as a wall of noise.
- *  Priority orders the queue; coverage/gap answer "is it owned & scheduled". */
+/** Stakeholder portfolio framing: all open issues are tracked, ranked by priority,
+ *  bucketed by the team's disposition (To investigate / To fix / Untriaged). */
 
 import type { Issue } from "./sheet";
-import { covered, HANDLED, OPEN, owned, planned, priority, type Priority } from "./triage";
+import { NEEDS_WORK, OPEN, UNTRIAGED, disposition, priority, type Priority } from "./triage";
 
-// Re-export so existing importers (brief.ts, Summary.svelte) keep their paths.
-export { covered, owned, planned, priority, type Priority } from "./triage";
+export { priority, type Priority } from "./triage";
 
 export interface Portfolio {
   open: number;
+  needsWork: number; // To investigate + To fix
+  untriaged: number; // open, no disposition yet
   handled: number;
-  tiers: { priority: Priority; count: number }[];
-  coverage: number; // % of open that are owned AND have a committed timeline
-  noOwner: number;
-  noPlan: number;
-  gap: number; // open issues missing an owner or a committed timeline
+  tiers: { priority: Priority; count: number }[]; // priority mix across open
 }
 export function portfolio(issues: Issue[]): Portfolio {
   const open = issues.filter(OPEN);
-  const tiers = (["P1", "P2", "P3"] as Priority[]).map((priorityLabel) => ({
-    priority: priorityLabel,
-    count: open.filter((i) => priority(i) === priorityLabel).length,
+  const tiers = (["P1", "P2", "P3"] as Priority[]).map((pr) => ({
+    priority: pr,
+    count: open.filter((i) => priority(i) === pr).length,
   }));
-  const cov = open.filter(covered).length;
   return {
     open: open.length,
-    handled: issues.filter(HANDLED).length,
+    needsWork: issues.filter(NEEDS_WORK).length,
+    untriaged: issues.filter(UNTRIAGED).length,
+    handled: issues.filter((i) => !OPEN(i)).length,
     tiers,
-    coverage: open.length ? Math.round((cov / open.length) * 100) : 100,
-    noOwner: open.filter((i) => !owned(i)).length,
-    noPlan: open.filter((i) => !planned(i)).length,
-    gap: open.filter((i) => !covered(i)).length,
   };
 }
 
@@ -41,12 +34,13 @@ const SEV_RANK: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low:
 export interface RiskRow {
   issue: Issue;
   priority: Priority;
+  disposition: string;
 }
-/** Highest-risk open issues first (priority, then severity, then user reach). */
+/** Highest-risk open issues first (priority → severity → user reach). */
 export function topRisks(issues: Issue[], limit = 8): RiskRow[] {
   return issues
     .filter(OPEN)
-    .map((issue) => ({ issue, priority: priority(issue) }))
+    .map((issue) => ({ issue, priority: priority(issue), disposition: disposition(issue) }))
     .sort(
       (a, b) =>
         PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||

@@ -129,31 +129,32 @@ actionTaken       string          // "Sentry — Action taken"
 ticket            string
 ```
 
-### Status + urgency
+### Disposition + urgency (verified against the live 821-row sheet)
 
-**Reality check (from the live sheet):** the Status column is effectively only
-`Ongoing` (open) and `Archived` / `Resolved` (handled). The `To investigate` / `To fix`
-labels seen in a KPI/legend section are **not** used on issue rows. So a status-based
-"needs attention" sub-tier is meaningless — every open issue is "open," and to the
-stakeholder *all* open issues need attention.
-
-Urgency is therefore **not** derived from a status sub-state. It comes from two
-status-vocabulary-agnostic axes:
+The Status column is effectively binary — `Ongoing` (open) vs `Archived`/`Resolved`.
+The **real, populated triage signal is the "Sentry — Action taken" column** (the
+team's disposition). Owner and Expected-fix-ETA columns are **near-empty** (Assignee
+on ~3 of 821; ETA blank), so any owner/ETA-based metric is dead on arrival. Urgency
+therefore keys off disposition + priority:
 
 ```
-HANDLED(i)  = status ∈ {Resolved, Archived};   OPEN(i) = !HANDLED(i)
-priority(i) = P1 production Critical/High · P2 production Medium or non-prod High · P3 rest
-owned(i)    = assignee set;  planned(i) = committed ETA (not blank/dash/backlog/tbd)
-covered(i)  = owned ∧ planned;  gap = OPEN ∧ ¬covered  (unowned or no ETA)
+disposition(i) ∈ { To investigate | To fix | Archived | Fixed | Untriaged(blank) }  // col "Sentry — Action taken"
+HANDLED(i)   = disposition ∈ {Archived, Fixed}  OR  status ∈ {Resolved, Archived}
+OPEN(i)      = !HANDLED(i)
+NEEDS_WORK(i)= OPEN ∧ disposition ∈ {To investigate, To fix}   // the real work queue
+UNTRIAGED(i) = OPEN ∧ disposition = Untriaged                  // not yet looked at
+priority(i)  = P1 prod Critical/High · P2 prod Medium or non-prod High · P3 rest  // ranks within
 ```
 
-These live in `triage.ts` and feed every view — tiles, charts, Trends, Summary.
+Live shape: To investigate ~225 · To fix ~88 · Archive-w/condition ~238 · Fixed ~19 ·
+Untriaged the remainder. This is Yvonne's "what defines needs attention," answered in
+the team's own taxonomy. `triage.ts` owns these; they feed tiles, charts, Trends, Summary.
 
-**Assignee note:** Assignee **is surfaced** (table column, filter, drawer, workload
-chart, accountability table). The EVO no-individual-names convention applies to
-client-facing PRD/scoping docs; this is an internal tool behind Google auth, shared
-to the EVO team, so naming owners is intended. Assignee is descriptive; it also feeds
-`owned()` for the coverage/gap metric.
+**Assignee note:** surfaced (table column, filter, drawer) but **filled on ~3 issues**,
+so the per-person "who's working on what over time" view is scaffolded and **held**
+until the column is populated (`core/trends.ts` `accountability()` is ready). The EVO
+no-individual-names rule is for client PRDs; this internal tool naming owners is fine.
+The only actor trace today is free text in Notes ("… by {name}, {date}") — not parsed in v1.
 
 ## 7. Parsing rules (`core/sheet.ts`)
 

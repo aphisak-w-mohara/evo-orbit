@@ -1,6 +1,6 @@
 <script lang="ts">
   import { store, connect } from "./state.svelte";
-  import { STATUS_CLASS } from "./core/triage";
+  import { disposition, DISPOSITION_CLASS } from "./core/triage";
   import { fmt } from "./lib/format";
   import Cockpit from "./Cockpit.svelte";
   import Trends from "./Trends.svelte";
@@ -89,7 +89,7 @@
     {#if sel}
       <div class="dh">
         <div class="row1">
-          <span class="pill {STATUS_CLASS[sel.status] ?? ''}">{sel.status}</span>
+          <span class="pill {DISPOSITION_CLASS[disposition(sel)] ?? ''}">{disposition(sel)}</span>
           <span class="sev sev-{sel.severity}">{sel.severity}</span>
           <button class="iconbtn close" aria-label="Close" onclick={() => (store.selected = null)}>✕</button>
         </div>
@@ -112,6 +112,7 @@
           </div></div>
         {/if}
         <div class="field"><div class="fl">Assignee</div><div class="fv"><Who name={sel.assignee} /></div></div>
+        <div class="field"><div class="fl">Sentry status</div><div class="fv mono">{sel.status || "—"}</div></div>
         {#each rows as [label, value]}
           <div class="field"><div class="fl">{label}</div><div class="fv">{value}</div></div>
         {/each}
