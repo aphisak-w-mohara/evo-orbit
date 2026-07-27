@@ -290,3 +290,17 @@
     .flowcards { grid-template-columns: repeat(2, 1fr); }
     .cmp { margin-left: 0; }
   }
+
+  /* ---- Summary: portfolio snapshot ---- */
+  .portsub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .tiers { display: flex; flex-direction: column; gap: 9px; margin-bottom: 8px; }
+  .tier { display: grid; grid-template-columns: 34px 1fr 44px; align-items: center; gap: 12px; }
+  .tier .track { height: 16px; border-radius: 6px; overflow: hidden; background: var(--sunk); }
+  .tier .track span { display: block; height: 100%; min-width: 3px; border-radius: 6px; }
+  .tier .pv { font-family: var(--mono); font-size: 12px; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+  .ptag { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+    padding: 2px 6px; border-radius: 5px; color: #fff; }
+  .ptag.p-P1 { background: var(--crit); } .ptag.p-P2 { background: var(--high); } .ptag.p-P3 { background: var(--low); }
+  .scard .stitle .ptag { margin-right: 6px; vertical-align: 1px; }
+  .deftext { font-size: 11.5px; color: var(--faint); line-height: 1.55; margin: 2px 2px 8px; }
+  .deftext b { color: var(--muted); }

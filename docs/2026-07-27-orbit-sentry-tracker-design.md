@@ -202,12 +202,24 @@ Scope control — presets (This/Last week, This/Last month, This quarter, Custom
 - Explicit caveat: flow is issue *counts* by date, not event volume (the sheet has no
   per-day history). Logic in `core/trends.ts` (pure, `now` injected → unit-tested).
 
-### Summary (stakeholders)
-- Two headline cards: **Open** (not handled) vs **Handled**.
-- Three groups, ordered by urgency: **Needs attention** (unowned/queued) →
-  **Being worked** (Ongoing) → **Handled** (Resolved/Archived). Each card shows the
-  error, project·envs, status pill, impact, and a plain-English reason
-  (`resolutionClient || cause`). Cards open the same drawer.
+### Summary (stakeholder portfolio snapshot)
+Stakeholder feedback: raw open counts (e.g. "709 open") + a vague "needs attention"
+read as *everything's on fire*, and the stakeholder wants risk + how/when, not a data
+dump. But every open issue is still considered tracked — so the snapshot **keeps all
+of them, ranked and quantified**, rather than filtering to a few. Layout:
+- **Portfolio header** — total Open framed by **coverage** (% owned *and* with a
+  committed ETA) and **Handled**; plus a **gap** card: how many open issues lack an
+  owner or a committed timeline (`noOwner` / `noPlan`). The gap is the real
+  escalation, not the raw count.
+- **By priority** — every open issue bucketed: **P1** production Critical/High · **P2**
+  production Medium or non-prod High · **P3** the rest. Definition shown inline (so
+  "needs attention" is no longer ambiguous). Nothing hidden — priority orders the queue.
+- **Top risks** — highest-risk open issues first (priority → severity → user reach),
+  each with plain-English risk, impact, **owner**, and **ETA**. Answers "what's the
+  risk + how/when handled." Click → drawer. Full list stays in Cockpit.
+- Logic in `core/portfolio.ts` (priority / coverage / gap / topRisks), pure + unit-tested.
+- "Committed timeline" = Expected-fix-timeline set and not blank/dash/backlog/tbd
+  (the sheet's timeline column is free-text, so no date-based overdue in v1).
 
 Status → colour (reserved status palette, always shown with a label, never colour
 alone): To investigate = critical/red, To fix = warning/orange, Ongoing =
