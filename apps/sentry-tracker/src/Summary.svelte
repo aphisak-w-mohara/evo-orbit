@@ -1,16 +1,43 @@
 <script lang="ts">
   import { store } from "./state.svelte";
   import { portfolio, topRisks, type Priority } from "./core/portfolio";
+  import { brief } from "./core/brief";
   import { fmt } from "./lib/format";
   import Who from "./lib/Who.svelte";
 
   const p = $derived(portfolio(store.issues));
+  const b = $derived(brief(store.issues, new Date()));
   const risks = $derived(topRisks(store.issues, 8));
   const tierMax = $derived(Math.max(1, ...p.tiers.map((t) => t.count)));
   const tierColor: Record<Priority, string> = { P1: "var(--crit)", P2: "var(--high)", P3: "var(--low)" };
 </script>
 
 <div class="summary">
+  <!-- Plain-English brief for a non-technical stakeholder -->
+  <div class="brief {b.ok ? 'ok' : 'warn'}">
+    <div class="verdict"><span class="vdot"></span>{b.verdict}</div>
+    <ul class="briefpoints">
+      <li><b>{b.open}</b> open across {b.services} services · <b>{b.coverage}%</b> owned with a target date{#if b.gap} · <b>{b.gap}</b> still need one{/if}</li>
+      <li><b>{b.handled}</b> handled recently — fixed, or archived as noise</li>
+      <li>This month: <b>{b.newCount}</b> new vs <b>{b.resolvedCount}</b> resolved — backlog <b>{b.direction}</b></li>
+    </ul>
+    {#if b.risks.length}
+      <div class="brl">The {b.risks.length} to watch</div>
+      <ol class="briefrisks">
+        {#each b.risks as r}
+          <li>
+            <span class="ptag p-{r.priority}">{r.priority}</span>
+            <b>{r.title}</b>
+            <span class="brmeta">— {r.project}{r.prod ? " · production" : ""}{r.users ? ` · ~${fmt(r.users)} users` : ""} · {r.owned ? (r.eta ? `owned · ${r.eta}` : "owned") : "unassigned"}</span>
+          </li>
+        {/each}
+      </ol>
+    {/if}
+    {#if b.gap}
+      <div class="briefcall"><b>Your call:</b> {b.gap} open issue{b.gap === 1 ? "" : "s"} have no owner or date yet — prioritise a batch, or leave tracked?</div>
+    {/if}
+  </div>
+
   <!-- Portfolio header: the full open set, framed by coverage + the gap -->
   <div class="sumgrid">
     <div class="bigcard">

@@ -304,3 +304,20 @@
   .scard .stitle .ptag { margin-right: 6px; vertical-align: 1px; }
   .deftext { font-size: 11.5px; color: var(--faint); line-height: 1.55; margin: 2px 2px 8px; }
   .deftext b { color: var(--muted); }
+
+  /* ---- Plain-English brief (stakeholder) ---- */
+  .brief { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--ok);
+    border-radius: 12px; padding: 18px 20px; box-shadow: var(--shadow); margin-bottom: 18px; }
+  .brief.warn { border-left-color: var(--crit); }
+  .verdict { font-size: 15.5px; font-weight: 600; line-height: 1.4; display: flex; align-items: baseline; gap: 9px; text-wrap: balance; }
+  .vdot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); transform: translateY(-1px); }
+  .brief.warn .vdot { background: var(--crit); }
+  .briefpoints { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+    font-size: 13.5px; color: var(--muted); }
+  .briefpoints b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .brl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin: 16px 0 8px; }
+  .briefrisks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; }
+  .briefrisks li { line-height: 1.45; }
+  .briefrisks .brmeta { color: var(--muted); font-size: 12.5px; }
+  .briefcall { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--muted); }
+  .briefcall b { color: var(--text); }
