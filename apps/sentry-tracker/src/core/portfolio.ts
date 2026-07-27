@@ -3,25 +3,10 @@
  *  Priority orders the queue; coverage/gap answer "is it owned & scheduled". */
 
 import type { Issue } from "./sheet";
-import { HANDLED, OPEN } from "./triage";
+import { covered, HANDLED, OPEN, owned, planned, priority, type Priority } from "./triage";
 
-export type Priority = "P1" | "P2" | "P3";
-
-const isProd = (i: Issue) => i.environment.includes("production");
-const high = (s: string) => s === "Critical" || s === "High";
-
-/** P1 = production Critical/High · P2 = production Medium or non-prod High · P3 = rest. */
-export function priority(i: Issue): Priority {
-  if (isProd(i) && high(i.severity)) return "P1";
-  if ((isProd(i) && i.severity === "Medium") || (!isProd(i) && high(i.severity))) return "P2";
-  return "P3";
-}
-
-// A committed "when": anything except blank / dash / backlog / tbd counts as a plan.
-const NO_PLAN = new Set(["", "-", "—", "n/a", "tbd", "backlog", "none"]);
-export const owned = (i: Issue): boolean => i.assignee.trim() !== "";
-export const planned = (i: Issue): boolean => !NO_PLAN.has(i.timeline.trim().toLowerCase());
-export const covered = (i: Issue): boolean => owned(i) && planned(i);
+// Re-export so existing importers (brief.ts, Summary.svelte) keep their paths.
+export { covered, owned, planned, priority, type Priority } from "./triage";
 
 export interface Portfolio {
   open: number;

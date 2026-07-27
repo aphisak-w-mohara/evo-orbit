@@ -117,7 +117,7 @@ issueIds          string          // "Sentry Issue ID(s)"
 culprit           string          // "Culprit (file:line)"
 events            number          // "Events (lifetime)", commas stripped
 users             number          // "Users impacted", commas stripped; 0 => shown as —
-assignee          string          // parsed but NOT displayed (see note)
+assignee          string          // surfaced; also feeds owned()/coverage (see note)
 cause             string
 fix               string          // "Fix / Action"
 timeline          string          // "Expected fix timeline"
@@ -129,34 +129,31 @@ actionTaken       string          // "Sentry — Action taken"
 ticket            string
 ```
 
-### Status lifecycle (authoritative)
+### Status + urgency
 
-The sheet's Status column is a 5-state lifecycle. It is the single source of an
-issue's disposition — nothing else reclassifies it.
+**Reality check (from the live sheet):** the Status column is effectively only
+`Ongoing` (open) and `Archived` / `Resolved` (handled). The `To investigate` / `To fix`
+labels seen in a KPI/legend section are **not** used on issue rows. So a status-based
+"needs attention" sub-tier is meaningless — every open issue is "open," and to the
+stakeholder *all* open issues need attention.
 
-```
-To investigate  → real, cause unknown, nobody on it        (open, unowned)
-To fix          → cause known, fix identified, queued       (open, unowned/queued)
-Ongoing         → someone actively working it               (open, in progress)
-Resolved        → fixed & verified                          (handled)
-Archived        → noise or parked (archived-until-escalating)(handled)
-```
-
-Canonical derivations (live in `triage.ts`, used everywhere — table, charts, summary):
+Urgency is therefore **not** derived from a status sub-state. It comes from two
+status-vocabulary-agnostic axes:
 
 ```
-HANDLED(i) = status ∈ {Resolved, Archived}
-OPEN(i)    = !HANDLED(i)                        // To investigate | To fix | Ongoing
-WORKED(i)  = status == Ongoing                  // "being worked" == owned + in progress
-NEEDS(i)   = status ∈ {To investigate, To fix}  // open but not yet in progress
+HANDLED(i)  = status ∈ {Resolved, Archived};   OPEN(i) = !HANDLED(i)
+priority(i) = P1 production Critical/High · P2 production Medium or non-prod High · P3 rest
+owned(i)    = assignee set;  planned(i) = committed ETA (not blank/dash/backlog/tbd)
+covered(i)  = owned ∧ planned;  gap = OPEN ∧ ¬covered  (unowned or no ETA)
 ```
+
+These live in `triage.ts` and feed every view — tiles, charts, Trends, Summary.
 
 **Assignee note:** Assignee **is surfaced** (table column, filter, drawer, workload
 chart, accountability table). The EVO no-individual-names convention applies to
-client-facing PRD/scoping docs; this is an internal tool behind Google auth and
-shared to the EVO team, so naming owners is intended. "Being worked" stays defined
-by `status == Ongoing` (not by assignee presence) — Status remains the one source of
-truth; assignee is descriptive, not a classifier.
+client-facing PRD/scoping docs; this is an internal tool behind Google auth, shared
+to the EVO team, so naming owners is intended. Assignee is descriptive; it also feeds
+`owned()` for the coverage/gap metric.
 
 ## 7. Parsing rules (`core/sheet.ts`)
 

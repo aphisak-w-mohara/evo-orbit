@@ -76,15 +76,15 @@
   <div class="scroll">
     <table>
       <thead><tr>
-        <th>Assignee</th><th>Open</th><th>Needs</th><th>In progress</th><th>New</th><th>Resolved</th>
+        <th>Assignee</th><th>Open</th><th>P1</th><th>No ETA</th><th>New</th><th>Resolved</th>
       </tr></thead>
       <tbody>
         {#each acc as r}
           <tr>
             <td><Who name={r.none ? "" : r.assignee} /></td>
             <td>{r.open || "—"}</td>
-            <td class={r.needs ? "hot" : ""}>{r.needs || "—"}</td>
-            <td>{r.prog || "—"}</td>
+            <td class={r.p1 ? "hot" : ""}>{r.p1 || "—"}</td>
+            <td class={r.noEta ? "hot" : ""}>{r.noEta || "—"}</td>
             <td>{r.neu || "—"}</td>
             <td>{r.res || "—"}</td>
           </tr>

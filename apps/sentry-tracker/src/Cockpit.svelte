@@ -23,10 +23,10 @@
   const shown = $derived(sortIssues(applyFilters(store.issues, store.filters), store.sort.key, store.sort.dir));
 
   const tiles = $derived([
-    { c: "alert", k: "Needs attention", v: String(s.needs), d: "to investigate / to fix" },
-    { c: "", k: "In progress", v: String(s.worked), d: "someone on it" },
-    { c: "", k: "Events · open", v: fmt(s.events), d: "lifetime" },
-    { c: "", k: "Users · open", v: fmt(s.users), d: "across open issues" },
+    { c: s.p1 ? "alert" : "ok", k: "P1 · critical", v: String(s.p1), d: "production Critical/High" },
+    { c: s.gap ? "warn" : "ok", k: "Needs owner / ETA", v: String(s.gap), d: "unassigned or no date" },
+    { c: "", k: "Open · all tracked", v: String(s.open), d: `across ${s.projects} services` },
+    { c: "", k: "Users · open", v: fmt(s.users), d: "reach" },
     { c: "ok", k: "Handled", v: String(s.handled), d: "resolved or archived" },
   ]);
 
@@ -37,8 +37,8 @@
   <div class="pbar">
     <span class="pl" title={r.label} style={r.none ? "color:var(--crit)" : ""}>{r.label.replace("evo-", "")}</span>
     <div class="track" style="width:{Math.round((r.open / max) * 100)}%">
-      {#if r.needs}<span title="Needs attention: {r.needs}" style="flex:{r.needs};background:var(--crit)"></span>{/if}
-      {#if r.worked}<span title="In progress: {r.worked}" style="flex:{r.worked};background:var(--accent)"></span>{/if}
+      {#if r.p1}<span title="P1 critical: {r.p1}" style="flex:{r.p1};background:var(--crit)"></span>{/if}
+      {#if r.other}<span title="Other open: {r.other}" style="flex:{r.other};background:var(--accent)"></span>{/if}
     </div>
     <span class="pv">{r.open}</span>
   </div>
@@ -60,7 +60,7 @@
       {/each}
     </div>
     <div class="legend">
-      {#each pipe as p}
+      {#each pipe.filter((x) => x.count > 0) as p}
         <span class="li"><span class="sw" style="background:{STATUS_COLOR[p.status]}"></span>{p.status} <b>{p.count}</b></span>
       {/each}
     </div>
@@ -71,8 +71,8 @@
     <div class="cap">Unowned vs in progress · handled excluded</div>
     <div class="pbars">{#each projBars as r}{@render barRow(r, projMax)}{/each}</div>
     <div class="legend">
-      <span class="li"><span class="sw" style="background:var(--crit)"></span>Needs attention</span>
-      <span class="li"><span class="sw" style="background:var(--accent)"></span>In progress</span>
+      <span class="li"><span class="sw" style="background:var(--crit)"></span>P1 critical</span>
+      <span class="li"><span class="sw" style="background:var(--accent)"></span>Other open</span>
     </div>
   </div>
 
@@ -81,8 +81,8 @@
     <div class="cap">Workload · unassigned surfaced first</div>
     <div class="pbars">{#each asgBars as r}{@render barRow(r, asgMax)}{/each}</div>
     <div class="legend">
-      <span class="li"><span class="sw" style="background:var(--crit)"></span>Needs attention</span>
-      <span class="li"><span class="sw" style="background:var(--accent)"></span>In progress</span>
+      <span class="li"><span class="sw" style="background:var(--crit)"></span>P1 critical</span>
+      <span class="li"><span class="sw" style="background:var(--accent)"></span>Other open</span>
     </div>
   </div>
 </div>

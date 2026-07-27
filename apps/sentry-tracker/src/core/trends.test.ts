@@ -41,7 +41,7 @@ test("flow counts new (first seen) vs resolved in the window", () => {
 test("accountability ranks by open, credits new/resolved in window", () => {
   const rows = accountability(ISSUES, periodOf("month", NOW));
   expect(rows[0]!.assignee).toBe("omar");
-  expect(rows[0]).toMatchObject({ open: 2, prog: 2, neu: 2 });
+  expect(rows[0]).toMatchObject({ open: 2, neu: 2, noEta: 2 });
   expect(rows.find((r) => r.assignee === "aphi")!.res).toBe(2);
   expect(rows.find((r) => r.assignee === "ken")!.res).toBe(1);
 });

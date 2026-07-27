@@ -3,7 +3,7 @@
  *  event history, so this is issue counts, not event volume. */
 
 import type { Issue } from "./sheet";
-import { NEEDS, OPEN, WORKED, parseDate } from "./triage";
+import { OPEN, parseDate, planned, priority } from "./triage";
 
 export type Preset = "week" | "lastweek" | "month" | "lastmonth" | "quarter" | "custom";
 
@@ -68,8 +68,8 @@ export interface AccRow {
   assignee: string;
   none: boolean;
   open: number;
-  needs: number;
-  prog: number;
+  p1: number; // open P1 (critical production) they hold
+  noEta: number; // open issues with no committed timeline
   neu: number;
   res: number;
 }
@@ -77,14 +77,17 @@ export interface AccRow {
 export function accountability(issues: Issue[], p: Period): AccRow[] {
   const people = [...new Set(issues.map((i) => i.assignee))];
   return people
-    .map((a) => ({
-      assignee: a || "Unassigned",
-      none: !a,
-      open: issues.filter((i) => i.assignee === a && OPEN(i)).length,
-      needs: issues.filter((i) => i.assignee === a && NEEDS(i)).length,
-      prog: issues.filter((i) => i.assignee === a && WORKED(i)).length,
-      neu: issues.filter((i) => i.assignee === a && inPeriod(i.firstSeen, p)).length,
-      res: issues.filter((i) => i.assignee === a && inPeriod(i.resolvedDate, p)).length,
-    }))
-    .sort((a, b) => Number(b.none) - Number(a.none) || b.open - a.open || b.needs - a.needs);
+    .map((a) => {
+      const open = issues.filter((i) => i.assignee === a && OPEN(i));
+      return {
+        assignee: a || "Unassigned",
+        none: !a,
+        open: open.length,
+        p1: open.filter((i) => priority(i) === "P1").length,
+        noEta: open.filter((i) => !planned(i)).length,
+        neu: issues.filter((i) => i.assignee === a && inPeriod(i.firstSeen, p)).length,
+        res: issues.filter((i) => i.assignee === a && inPeriod(i.resolvedDate, p)).length,
+      };
+    })
+    .sort((a, b) => Number(b.none) - Number(a.none) || b.p1 - a.p1 || b.open - a.open);
 }

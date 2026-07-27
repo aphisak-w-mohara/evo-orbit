@@ -19,12 +19,12 @@ const ISSUES: Issue[] = [
   mk({ status: "Archived", project: "evo-cms-frontend", events: 11030, users: 172, assignee: "aphi", lastSeen: "2026-07-24" }),
 ];
 
-test("summarize counts open/handled/needs/worked and sums open impact", () => {
+test("summarize counts open/handled/p1/gap and sums open impact", () => {
   const s = summarize(ISSUES);
-  expect(s.open).toBe(3); // Ongoing + To fix + To investigate
+  expect(s.open).toBe(3);
   expect(s.handled).toBe(2); // Resolved + Archived
-  expect(s.needs).toBe(2); // To fix + To investigate
-  expect(s.worked).toBe(1); // Ongoing
+  expect(s.p1).toBe(3); // all three open are High + production (mk defaults)
+  expect(s.gap).toBe(3); // none are both owned and dated
   expect(s.events).toBe(320 + 4364 + 1502);
   expect(s.users).toBe(0 + 24 + 430);
   expect(s.projects).toBe(3);
@@ -44,7 +44,7 @@ test("openByProject excludes handled, splits needs/worked, sorts by open desc", 
   const bars = openByProject(ISSUES);
   expect(bars.map((b) => b.label)).toEqual(["evo-laravel-server", "evo-cms-frontend", "evo-services-app"]);
   const cms = bars.find((b) => b.label === "evo-cms-frontend")!;
-  expect(cms).toMatchObject({ needs: 1, worked: 0, open: 1 }); // Archived one excluded
+  expect(cms).toMatchObject({ p1: 1, other: 0, open: 1 }); // Archived one excluded
 });
 
 test("applyFilters matches status, env, project and text search", () => {
@@ -65,7 +65,7 @@ test("openByAssignee pins Unassigned first and excludes handled", () => {
   expect(bars[0]!.label).toBe("Unassigned"); // the two open unassigned issues
   expect(bars[0]!.none).toBe(true);
   expect(bars[0]!.open).toBe(2);
-  expect(bars.find((b) => b.label === "omar")).toMatchObject({ open: 1, worked: 1 });
+  expect(bars.find((b) => b.label === "omar")).toMatchObject({ open: 1, p1: 1 });
   expect(bars.some((b) => b.label === "aphi")).toBe(false); // only archived → excluded
 });
 

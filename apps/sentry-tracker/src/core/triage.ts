@@ -4,9 +4,25 @@
 import type { Issue } from "./sheet";
 
 export const HANDLED = (i: Issue): boolean => i.status === "Resolved" || i.status === "Archived";
-export const OPEN = (i: Issue): boolean => !HANDLED(i); // To investigate | To fix | Ongoing
-export const WORKED = (i: Issue): boolean => i.status === "Ongoing"; // owned + in progress
-export const NEEDS = (i: Issue): boolean => i.status === "To investigate" || i.status === "To fix";
+export const OPEN = (i: Issue): boolean => !HANDLED(i);
+
+// Urgency comes from priority (severity × environment) + accountability (owner/ETA),
+// NOT from a status sub-state — the sheet's Status is effectively Ongoing/Archived,
+// so "all open" is the norm and a status-based "needs attention" tier is meaningless.
+export type Priority = "P1" | "P2" | "P3";
+const isProd = (i: Issue): boolean => i.environment.includes("production");
+const highSev = (s: string): boolean => s === "Critical" || s === "High";
+/** P1 = production Critical/High · P2 = production Medium or non-prod High · P3 = rest. */
+export function priority(i: Issue): Priority {
+  if (isProd(i) && highSev(i.severity)) return "P1";
+  if ((isProd(i) && i.severity === "Medium") || (!isProd(i) && highSev(i.severity))) return "P2";
+  return "P3";
+}
+// A committed "when": anything except blank / dash / backlog / tbd.
+const NO_PLAN = new Set(["", "-", "—", "n/a", "tbd", "backlog", "none"]);
+export const owned = (i: Issue): boolean => i.assignee.trim() !== "";
+export const planned = (i: Issue): boolean => !NO_PLAN.has(i.timeline.trim().toLowerCase());
+export const covered = (i: Issue): boolean => owned(i) && planned(i);
 
 export const STATUS_ORDER = ["To investigate", "To fix", "Ongoing", "Resolved", "Archived"] as const;
 export const STATUS_CLASS: Record<string, string> = {
@@ -74,8 +90,8 @@ export const byImpact = (a: Issue, b: Issue): number =>
 export interface Summary {
   open: number;
   handled: number;
-  needs: number;
-  worked: number;
+  p1: number; // open, production Critical/High
+  gap: number; // open lacking an owner or a committed ETA
   events: number;
   users: number;
   projects: number;
@@ -85,8 +101,8 @@ export function summarize(issues: Issue[]): Summary {
   return {
     open: open.length,
     handled: issues.filter(HANDLED).length,
-    needs: issues.filter(NEEDS).length,
-    worked: issues.filter(WORKED).length,
+    p1: open.filter((i) => priority(i) === "P1").length,
+    gap: open.filter((i) => !covered(i)).length,
     events: open.reduce((a, i) => a + i.events, 0),
     users: open.reduce((a, i) => a + i.users, 0),
     projects: new Set(open.map((i) => i.project)).size,
@@ -104,29 +120,25 @@ export function pipeline(issues: Issue[]): PipelineSlice[] {
 export interface Bar {
   label: string;
   none: boolean; // true for the "Unassigned" bucket
-  needs: number;
-  worked: number;
+  p1: number; // open P1 (critical production)
+  other: number; // remaining open
   open: number;
 }
+const splitBar = (label: string, none: boolean, open: Issue[]): Bar => {
+  const p1 = open.filter((i) => priority(i) === "P1").length;
+  return { label, none, p1, other: open.length - p1, open: open.length };
+};
 export function openByProject(issues: Issue[]): Bar[] {
-  const projects = [...new Set(issues.map((i) => i.project))];
-  return projects
-    .map((project) => {
-      const it = issues.filter((i) => i.project === project && OPEN(i));
-      return { label: project, none: false, needs: it.filter(NEEDS).length, worked: it.filter(WORKED).length, open: it.length };
-    })
+  return [...new Set(issues.map((i) => i.project))]
+    .map((project) => splitBar(project, false, issues.filter((i) => i.project === project && OPEN(i))))
     .filter((r) => r.open > 0)
     .sort((a, b) => b.open - a.open);
 }
 
 /** Open issues by assignee — Unassigned pinned first (accountability). */
 export function openByAssignee(issues: Issue[]): Bar[] {
-  const people = [...new Set(issues.map((i) => i.assignee))];
-  return people
-    .map((a) => {
-      const it = issues.filter((i) => i.assignee === a && OPEN(i));
-      return { label: a || "Unassigned", none: !a, needs: it.filter(NEEDS).length, worked: it.filter(WORKED).length, open: it.length };
-    })
+  return [...new Set(issues.map((i) => i.assignee))]
+    .map((a) => splitBar(a || "Unassigned", !a, issues.filter((i) => i.assignee === a && OPEN(i))))
     .filter((r) => r.open > 0)
     .sort((a, b) => Number(b.none) - Number(a.none) || b.open - a.open);
 }
