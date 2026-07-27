@@ -1,0 +1,12 @@
+{
+  "name": "@orbit/google",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "lint": "oxlint src",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": { "typescript": "^6.0.3" }
+}

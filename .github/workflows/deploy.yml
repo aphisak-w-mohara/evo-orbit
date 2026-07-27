@@ -1,0 +1,62 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Test
+        run: bun run test
+
+      - name: Build
+        # Client-side OAuth id + sheet id are inlined at build (Vite). The OAuth
+        # client id is public, so repo Variables are fine — not Secrets.
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_SENTRY_SHEET_ID: ${{ vars.VITE_SENTRY_SHEET_ID }}
+        run: bun run build
+
+      - name: Deploy Sentry Tracker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          bunx wrangler@4 pages project create evo-orbit-sentry --production-branch=main 2>/dev/null \
+            || echo "Pages project 'evo-orbit-sentry' already exists — skipping create."
+          bunx wrangler@4 pages deploy apps/sentry-tracker/dist --project-name=evo-orbit-sentry --branch=main
+
+      - name: Deploy Landing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          bunx wrangler@4 pages project create evo-orbit --production-branch=main 2>/dev/null \
+            || echo "Pages project 'evo-orbit' already exists — skipping create."
+          bunx wrangler@4 pages deploy apps/orbit/dist --project-name=evo-orbit --branch=main
