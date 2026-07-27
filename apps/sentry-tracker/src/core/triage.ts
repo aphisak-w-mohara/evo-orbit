@@ -23,20 +23,39 @@ export interface Filters {
   env: string;
   sev: string;
   status: string;
+  assignee: string; // "" = all, "__none__" = unassigned, else exact
+  from: string; // last-seen window start (YYYY-MM-DD), "" = open
+  to: string; // last-seen window end
   search: string;
 }
-export const emptyFilters = (): Filters => ({ project: "", env: "", sev: "", status: "", search: "" });
+export const emptyFilters = (): Filters => ({
+  project: "", env: "", sev: "", status: "", assignee: "", from: "", to: "", search: "",
+});
+
+/** Parse a sheet date cell ("2026-07-20" or "2025-10-09 08:26:14") to a Date. */
+export function parseDate(s: string): Date | null {
+  if (!s) return null;
+  const t = Date.parse(`${s.trim().slice(0, 10)}T00:00:00`);
+  return Number.isNaN(t) ? null : new Date(t);
+}
 
 export function applyFilters(issues: Issue[], f: Filters): Issue[] {
   const q = f.search.trim().toLowerCase();
-  return issues.filter(
-    (i) =>
+  const lo = parseDate(f.from);
+  const hi = parseDate(f.to);
+  return issues.filter((i) => {
+    const seen = parseDate(i.lastSeen);
+    return (
       (!f.project || i.project === f.project) &&
       (!f.env || i.environment.includes(f.env)) &&
       (!f.sev || i.severity === f.sev) &&
       (!f.status || i.status === f.status) &&
-      (!q || `${i.error} ${i.culprit}`.toLowerCase().includes(q)),
-  );
+      (!f.assignee || (f.assignee === "__none__" ? !i.assignee : i.assignee === f.assignee)) &&
+      (!lo || (!!seen && seen >= lo)) &&
+      (!hi || (!!seen && seen <= hi)) &&
+      (!q || `${i.error} ${i.culprit}`.toLowerCase().includes(q))
+    );
+  });
 }
 
 export type SortKey = "events" | "users" | "lastSeen";
@@ -82,23 +101,36 @@ export function pipeline(issues: Issue[]): PipelineSlice[] {
   return STATUS_ORDER.map((s) => ({ status: s, count: issues.filter((i) => i.status === s).length }));
 }
 
-export interface ProjectBar {
-  project: string;
+export interface Bar {
+  label: string;
+  none: boolean; // true for the "Unassigned" bucket
   needs: number;
   worked: number;
   open: number;
 }
-export function openByProject(issues: Issue[]): ProjectBar[] {
+export function openByProject(issues: Issue[]): Bar[] {
   const projects = [...new Set(issues.map((i) => i.project))];
   return projects
     .map((project) => {
       const it = issues.filter((i) => i.project === project && OPEN(i));
-      return { project, needs: it.filter(NEEDS).length, worked: it.filter(WORKED).length, open: it.length };
+      return { label: project, none: false, needs: it.filter(NEEDS).length, worked: it.filter(WORKED).length, open: it.length };
     })
     .filter((r) => r.open > 0)
     .sort((a, b) => b.open - a.open);
 }
 
-/** Distinct values for a field, for filter dropdowns. */
-export const distinct = (issues: Issue[], key: "project"): string[] =>
+/** Open issues by assignee — Unassigned pinned first (accountability). */
+export function openByAssignee(issues: Issue[]): Bar[] {
+  const people = [...new Set(issues.map((i) => i.assignee))];
+  return people
+    .map((a) => {
+      const it = issues.filter((i) => i.assignee === a && OPEN(i));
+      return { label: a || "Unassigned", none: !a, needs: it.filter(NEEDS).length, worked: it.filter(WORKED).length, open: it.length };
+    })
+    .filter((r) => r.open > 0)
+    .sort((a, b) => Number(b.none) - Number(a.none) || b.open - a.open);
+}
+
+/** Distinct non-empty values for a field, for filter dropdowns. */
+export const distinct = (issues: Issue[], key: "project" | "assignee"): string[] =>
   [...new Set(issues.map((i) => i[key]))].filter(Boolean).sort();

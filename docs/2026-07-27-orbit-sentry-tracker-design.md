@@ -151,12 +151,12 @@ WORKED(i)  = status == Ongoing                  // "being worked" == owned + in 
 NEEDS(i)   = status ∈ {To investigate, To fix}  // open but not yet in progress
 ```
 
-**Assignee note:** the Assignee column is parsed but intentionally **not surfaced**
-in the UI (EVO convention: internal tools don't name individuals). Because assignee
-is not shown, "being worked" is defined by `status == Ongoing`, not by assignee
-presence — Status is the one source of truth. (Rejected alternative: derive
-"being worked" from an assignee — conflicts with the no-names convention and adds a
-second, competing signal.)
+**Assignee note:** Assignee **is surfaced** (table column, filter, drawer, workload
+chart, accountability table). The EVO no-individual-names convention applies to
+client-facing PRD/scoping docs; this is an internal tool behind Google auth and
+shared to the EVO team, so naming owners is intended. "Being worked" stays defined
+by `status == Ongoing` (not by assignee presence) — Status remains the one source of
+truth; assignee is descriptive, not a classifier.
 
 ## 7. Parsing rules (`core/sheet.ts`)
 
@@ -181,13 +181,26 @@ toggle + synced time + theme toggle. Light and dark both designed (token-level).
 1. **KPI tiles** (scoped to open issues): Needs attention · In progress · Events (open)
    · Users (open) · Handled.
 2. **Charts** (§9).
-3. **Filter bar**: project / env / severity / status selects + text search. Sticky.
+3. **Filter bar**: project / env / severity / status / **assignee** (incl. Unassigned)
+   selects + **last-seen date range** + text search. Sticky.
 4. **Issue table**: severity stripe (left) + Error/culprit · Project · Sev · Env
-   (chips) · Status (pill) · Events · Users · Last seen. Sortable by Events / Users /
-   Last seen. Row click → detail drawer.
+   (chips) · Status (pill) · **Assignee** · Events · Users · Last seen. Sortable by
+   Events / Users / Last seen. Row click → detail drawer.
 5. **Detail drawer**: project, culprit, events/users, first/last seen, environment,
-   cause, fix, timeline, resolution (client), resolved date, notes, Sentry link,
-   ticket.
+   assignee, cause, fix, timeline, resolution (client), resolved date, notes, Sentry
+   link, ticket.
+
+### Trends (issue flow + accountability)
+Scope control — presets (This/Last week, This/Last month, This quarter, Custom range)
++ **Compare to previous** toggle. Then:
+- **Flow cards**: New (First seen in window), Resolved (Resolved date in window), Net
+  change, Still open (current backlog). With compare on, each shows a ▲▼ delta vs the
+  equal-length prior window, coloured by good-direction (fewer New good, more Resolved
+  good, lower Net good).
+- **Accountability table** per assignee: Open · Needs · In progress · New · Resolved,
+  sorted worst-first with **Unassigned pinned** and its unowned Needs flagged.
+- Explicit caveat: flow is issue *counts* by date, not event volume (the sheet has no
+  per-day history). Logic in `core/trends.ts` (pure, `now` injected → unit-tested).
 
 ### Summary (stakeholders)
 - Two headline cards: **Open** (not handled) vs **Handled**.

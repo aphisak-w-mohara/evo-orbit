@@ -1,6 +1,7 @@
 import { signIn } from "@orbit/google";
 import { loadIssues } from "./lib/data";
 import { emptyFilters, type Filters, type SortKey } from "./core/triage";
+import type { Preset } from "./core/trends";
 import type { Issue } from "./core/sheet";
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -9,9 +10,10 @@ export const store = $state({
   status: "idle" as "idle" | "loading" | "ready" | "error",
   error: "",
   issues: [] as Issue[],
-  view: "cockpit" as "cockpit" | "summary",
+  view: "cockpit" as "cockpit" | "trends" | "summary",
   filters: emptyFilters() as Filters,
   sort: { key: "events" as SortKey, dir: -1 },
+  trends: { preset: "month" as Preset, compare: true, from: "", to: "" },
   selected: null as Issue | null,
   syncedAt: "",
 });

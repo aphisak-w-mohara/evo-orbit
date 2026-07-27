@@ -1,10 +1,11 @@
 <script lang="ts">
   import { store, toggleSort } from "./state.svelte";
   import {
-    applyFilters, distinct, openByProject, pipeline, sortIssues, STATUS_ORDER, STATUS_CLASS, summarize,
-    type SortKey,
+    applyFilters, distinct, openByAssignee, openByProject, pipeline, sortIssues,
+    STATUS_ORDER, STATUS_CLASS, summarize, type Bar, type SortKey,
   } from "./core/triage";
   import { fmt } from "./lib/format";
+  import Who from "./lib/Who.svelte";
 
   const STATUS_COLOR: Record<string, string> = {
     "To investigate": "var(--crit)", "To fix": "var(--high)", Ongoing: "var(--accent)",
@@ -13,9 +14,12 @@
 
   const s = $derived(summarize(store.issues));
   const pipe = $derived(pipeline(store.issues));
-  const bars = $derived(openByProject(store.issues));
-  const barMax = $derived(Math.max(1, ...bars.map((b) => b.open)));
+  const projBars = $derived(openByProject(store.issues));
+  const asgBars = $derived(openByAssignee(store.issues));
+  const projMax = $derived(Math.max(1, ...projBars.map((b) => b.open)));
+  const asgMax = $derived(Math.max(1, ...asgBars.map((b) => b.open)));
   const projects = $derived(distinct(store.issues, "project"));
+  const people = $derived(distinct(store.issues, "assignee"));
   const shown = $derived(sortIssues(applyFilters(store.issues, store.filters), store.sort.key, store.sort.dir));
 
   const tiles = $derived([
@@ -28,6 +32,17 @@
 
   const arrow = (key: SortKey) => (store.sort.key === key ? (store.sort.dir < 0 ? "▼" : "▲") : "");
 </script>
+
+{#snippet barRow(r: Bar, max: number)}
+  <div class="pbar">
+    <span class="pl" title={r.label} style={r.none ? "color:var(--crit)" : ""}>{r.label.replace("evo-", "")}</span>
+    <div class="track" style="width:{Math.round((r.open / max) * 100)}%">
+      {#if r.needs}<span title="Needs attention: {r.needs}" style="flex:{r.needs};background:var(--crit)"></span>{/if}
+      {#if r.worked}<span title="In progress: {r.worked}" style="flex:{r.worked};background:var(--accent)"></span>{/if}
+    </div>
+    <span class="pv">{r.open}</span>
+  </div>
+{/snippet}
 
 <div class="tiles">
   {#each tiles as t}
@@ -54,18 +69,17 @@
   <div class="chart">
     <h3>Open issues by project</h3>
     <div class="cap">Unowned vs in progress · handled excluded</div>
-    <div class="pbars">
-      {#each bars as r}
-        <div class="pbar">
-          <span class="pl" title={r.project}>{r.project.replace("evo-", "")}</span>
-          <div class="track" style="width:{Math.round((r.open / barMax) * 100)}%">
-            {#if r.needs}<span title="Needs attention: {r.needs}" style="flex:{r.needs};background:var(--crit)"></span>{/if}
-            {#if r.worked}<span title="In progress: {r.worked}" style="flex:{r.worked};background:var(--accent)"></span>{/if}
-          </div>
-          <span class="pv">{r.open}</span>
-        </div>
-      {/each}
+    <div class="pbars">{#each projBars as r}{@render barRow(r, projMax)}{/each}</div>
+    <div class="legend">
+      <span class="li"><span class="sw" style="background:var(--crit)"></span>Needs attention</span>
+      <span class="li"><span class="sw" style="background:var(--accent)"></span>In progress</span>
     </div>
+  </div>
+
+  <div class="chart">
+    <h3>Open issues by assignee</h3>
+    <div class="cap">Workload · unassigned surfaced first</div>
+    <div class="pbars">{#each asgBars as r}{@render barRow(r, asgMax)}{/each}</div>
     <div class="legend">
       <span class="li"><span class="sw" style="background:var(--crit)"></span>Needs attention</span>
       <span class="li"><span class="sw" style="background:var(--accent)"></span>In progress</span>
@@ -92,6 +106,18 @@
     <option value="">All</option>
     {#each STATUS_ORDER as st}<option>{st}</option>{/each}
   </select>
+  <span class="lbl">Assignee</span>
+  <select bind:value={store.filters.assignee}>
+    <option value="">All</option>
+    {#each people as p}<option>{p}</option>{/each}
+    <option value="__none__">Unassigned</option>
+  </select>
+  <span class="lbl">Active</span>
+  <span class="daterange">
+    <input type="date" title="Last seen from" bind:value={store.filters.from} />
+    <span>–</span>
+    <input type="date" title="Last seen to" bind:value={store.filters.to} />
+  </span>
   <input type="search" placeholder="Search error or culprit…" bind:value={store.filters.search} />
   <span class="count">{shown.length} of {store.issues.length} issues</span>
 </div>
@@ -100,7 +126,7 @@
   <div class="scroll">
     <table>
       <thead><tr>
-        <th>Error</th><th>Project</th><th>Sev</th><th>Env</th><th>Status</th>
+        <th>Error</th><th>Project</th><th>Sev</th><th>Env</th><th>Status</th><th>Assignee</th>
         <th class="num sortable" onclick={() => toggleSort("events")}>Events <span class="arw">{arrow("events")}</span></th>
         <th class="num sortable" onclick={() => toggleSort("users")}>Users <span class="arw">{arrow("users")}</span></th>
         <th class="num sortable" onclick={() => toggleSort("lastSeen")}>Last seen <span class="arw">{arrow("lastSeen")}</span></th>
@@ -113,6 +139,7 @@
             <td><span class="sev sev-{i.severity}">{i.severity}</span></td>
             <td><div class="envs">{#each i.environment as e}<span class="env {e}">{e}</span>{/each}</div></td>
             <td><span class="pill {STATUS_CLASS[i.status] ?? ''}">{i.status}</span></td>
+            <td><Who name={i.assignee} /></td>
             <td class="num big">{i.events.toLocaleString()}</td>
             <td class="num">{fmt(i.users)}</td>
             <td><span class="seen">{i.lastSeen}</span></td>

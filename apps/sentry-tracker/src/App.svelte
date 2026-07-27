@@ -3,7 +3,9 @@
   import { STATUS_CLASS } from "./core/triage";
   import { fmt } from "./lib/format";
   import Cockpit from "./Cockpit.svelte";
+  import Trends from "./Trends.svelte";
   import Summary from "./Summary.svelte";
+  import Who from "./lib/Who.svelte";
 
   function toggleTheme() {
     const el = document.documentElement;
@@ -65,6 +67,7 @@
       <div class="spacer"></div>
       <div class="toggle" role="group" aria-label="View">
         <button aria-pressed={store.view === "cockpit"} onclick={() => (store.view = "cockpit")}>Cockpit</button>
+        <button aria-pressed={store.view === "trends"} onclick={() => (store.view = "trends")}>Trends</button>
         <button aria-pressed={store.view === "summary"} onclick={() => (store.view = "summary")}>Summary</button>
       </div>
       <span class="synced">synced {store.syncedAt}</span>
@@ -78,7 +81,7 @@
   </header>
 
   <div class="wrap">
-    {#if store.view === "cockpit"}<Cockpit />{:else}<Summary />{/if}
+    {#if store.view === "cockpit"}<Cockpit />{:else if store.view === "trends"}<Trends />{:else}<Summary />{/if}
   </div>
 
   <div class="scrim" class:open={!!sel} onclick={() => (store.selected = null)} role="presentation"></div>
@@ -108,6 +111,7 @@
             <span class="envs">{#each sel.environment as e}<span class="env {e}">{e}</span>{/each}</span>
           </div></div>
         {/if}
+        <div class="field"><div class="fl">Assignee</div><div class="fv"><Who name={sel.assignee} /></div></div>
         {#each rows as [label, value]}
           <div class="field"><div class="fl">{label}</div><div class="fv">{value}</div></div>
         {/each}
